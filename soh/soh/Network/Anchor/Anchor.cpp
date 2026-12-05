@@ -15,11 +15,11 @@ extern PlayState* gPlayState;
 
 void Anchor::Enable() {
 #ifdef __EMSCRIPTEN__
-    // For web builds, connect via WebSocket to PartyKit server
-    // Production: wss://soh-anchor.zalo.partykit.dev/party/<room>
-    // Local dev: ws://localhost:1999/party/<room>
+    // For web builds, connect via WebSocket to the Anchor Worker (partyserver on Cloudflare Workers)
+    // Production: wss://soh-anchor.makeshifted.workers.dev/party/<room>
+    // Local dev (wrangler dev): ws://localhost:8787/party/<room>
     const char* wsUrl = CVarGetString(CVAR_REMOTE_ANCHOR("WebSocketURL"),
-                                       "wss://soh-anchor.zalo.partykit.dev/party/default");
+                                       "wss://soh-anchor.makeshifted.workers.dev/party/default");
     Network::EnableWebSocket(std::string(wsUrl));
     isEnabled = true;
 #else

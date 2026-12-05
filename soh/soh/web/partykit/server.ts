@@ -1,5 +1,5 @@
 /**
- * Ship of Harkinian - PartyKit Anchor Server
+ * Ship of Harkinian - Anchor Server (partyserver on Cloudflare Workers)
  *
  * A comprehensive multiplayer relay server that replicates the functionality of
  * the native Anchor TCP server (anchor.hm64.org) for web-based play.
@@ -11,11 +11,27 @@
  * - Maintain a team queue for item/flag sync so offline teammates catch up
  * - Generate ALL_CLIENT_STATE on connect/disconnect
  *
- * Deploy with: npx partykit deploy
- * Or run locally: npx partykit dev
+ * Each room is one Durable Object instance; clients connect to
+ * wss://<host>/party/<roomId> (same URL scheme the PartyKit deployment used).
+ *
+ * Deploy with: npx wrangler deploy
+ * Or run locally: npx wrangler dev
  */
 
-import type { Party, PartyKitServer, Connection } from "partykit/server";
+import { Server, getServerByName } from "partyserver";
+import type { Connection } from "partyserver";
+
+// The subset of the old PartyKit `Party` (room) API the helpers below rely on.
+// AnchorServer builds one of these over itself so the helpers stay unchanged.
+interface Party {
+  id: string;
+  storage: DurableObjectStorage;
+  getConnections(): Iterable<Connection>;
+}
+
+interface Env {
+  AnchorServer: DurableObjectNamespace<AnchorServer>;
+}
 
 // ---- Types ----
 
@@ -78,7 +94,7 @@ const PACKET = {
 } as const;
 
 // Packets that route to a specific targetClientId
-const TARGETED_PACKETS = new Set([
+const TARGETED_PACKETS = new Set<string>([
   PACKET.PLAYER_UPDATE,
   PACKET.REQUEST_TELEPORT,
   PACKET.TELEPORT_TO,
@@ -89,7 +105,7 @@ const TARGETED_PACKETS = new Set([
 
 // Packets that route to team members via targetTeamId
 // These also get queued for offline teammates when addToQueue is true
-const TEAM_PACKETS = new Set([
+const TEAM_PACKETS = new Set<string>([
   PACKET.GIVE_ITEM,
   PACKET.SET_FLAG,
   PACKET.UNSET_FLAG,
@@ -101,8 +117,20 @@ const TEAM_PACKETS = new Set([
 
 // ---- Server ----
 
-export default {
-  async onConnect(connection: Connection, room: Party) {
+export class AnchorServer extends Server<Env> {
+  // PartyKit ran this server without hibernation (options.hibernate was never set).
+  static options = { hibernate: false };
+
+  private get room(): Party {
+    return {
+      id: this.name,
+      storage: this.ctx.storage,
+      getConnections: () => this.getConnections(),
+    };
+  }
+
+  async onConnect(connection: Connection) {
+    const room = this.room;
     const clientId = hashConnectionId(connection.id);
     console.log(`[Anchor] Client connected: ${connection.id} (clientId: ${clientId})`);
 
@@ -151,9 +179,10 @@ export default {
 
     // Broadcast ALL_CLIENT_STATE to everyone
     broadcastAllClientState(room, clients);
-  },
+  }
 
-  async onMessage(message: string | ArrayBuffer, sender: Connection, room: Party) {
+  async onMessage(sender: Connection, message: string | ArrayBuffer | ArrayBufferView) {
+    const room = this.room;
     if (typeof message !== "string") return;
 
     let packet: any;
@@ -228,9 +257,10 @@ export default {
 
     // ---- Default: broadcast to all except sender ----
     broadcastExcept(room, sender.id, packet);
-  },
+  }
 
-  async onClose(connection: Connection, room: Party) {
+  async onClose(connection: Connection) {
+    const room = this.room;
     const clientId = hashConnectionId(connection.id);
     console.log(`[Anchor] Client disconnected: ${connection.id} (clientId: ${clientId})`);
 
@@ -252,12 +282,26 @@ export default {
 
     // Broadcast updated client list
     broadcastAllClientState(room, clients);
-  },
+  }
 
-  async onError(connection: Connection, error: Error) {
-    console.error(`[Anchor] Error for ${connection.id}:`, error.message);
+  async onError(connection: Connection, error: unknown) {
+    console.error(`[Anchor] Error for ${connection.id}:`, (error as Error)?.message ?? error);
+  }
+}
+
+export default {
+  // Routes /party/<roomId> (and PartyKit's alias /parties/main/<roomId>) to the
+  // AnchorServer Durable Object for that room.
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    const match = url.pathname.match(/^\/(?:party|parties\/main)\/([^/]+)\/?$/);
+    if (match) {
+      const stub = await getServerByName(env.AnchorServer, decodeURIComponent(match[1]));
+      return stub.fetch(request);
+    }
+    return new Response("Not found", { status: 404 });
   },
-} satisfies PartyKitServer;
+} satisfies ExportedHandler<Env>;
 
 // ---- Packet Handlers ----
 

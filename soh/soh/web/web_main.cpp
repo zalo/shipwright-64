@@ -105,7 +105,7 @@ void web_apply_anchor_config() {
 
     // Build WebSocket URL
     std::string roomId = (room && room[0]) ? room : "default";
-    std::string wsUrl = "wss://soh-anchor.zalo.partykit.dev/party/" + roomId;
+    std::string wsUrl = "wss://soh-anchor.makeshifted.workers.dev/party/" + roomId;
     CVarSetString(CVAR_REMOTE_ANCHOR("WebSocketURL"), wsUrl.c_str());
     CVarSetString(CVAR_REMOTE_ANCHOR("RoomId"), roomId.c_str());
 

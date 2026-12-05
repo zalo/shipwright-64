@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "soh-anchor",
+  "main": "server.ts",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": {
+    "bindings": [{ "name": "AnchorServer", "class_name": "AnchorServer" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AnchorServer"] }],
+  "observability": { "enabled": true }
+}

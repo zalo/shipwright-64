@@ -1,12 +1,18 @@
 {
-  "name": "soh-anchor-partykit",
+  "name": "soh-anchor",
   "version": "1.0.0",
-  "description": "Ship of Harkinian Anchor multiplayer server using PartyKit",
+  "private": true,
+  "description": "Ship of Harkinian Anchor multiplayer server (partyserver on Cloudflare Workers)",
   "scripts": {
-    "dev": "npx partykit dev",
-    "deploy": "npx partykit deploy"
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
   },
   "dependencies": {
-    "partykit": "^0.0.108"
+    "partyserver": "^0.5.10"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261128.1",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.169.0"
   }
 }

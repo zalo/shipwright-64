@@ -16,7 +16,7 @@ This fork adds:
 - **Emscripten/WASM build** — the full game compiled to WebAssembly with WebGL rendering
 - **Browser ROM loading** — upload `.o2r` files or load them from URLs via hash parameters
 - **URL-based configuration** — pass game archives, multiplayer room, player name, and color all via URL
-- **PartyKit multiplayer** — WebSocket-based Anchor networking for browser-to-browser multiplayer
+- **Browser multiplayer** — WebSocket-based Anchor networking for browser-to-browser multiplayer
 - **Mobile support** — touch gamepad with analog stick and all N64 buttons, scaled UI for small screens, iOS audio compatibility, and persistent save files via IndexedDB
 - **IndexedDB persistence** — game archives cached on first load, save files persisted automatically
 - **Cutscene skipping** — all TimeSaver skip enhancements enabled by default
@@ -56,11 +56,13 @@ When `room` or `name` are provided, Anchor networking is automatically enabled a
 
 ## Multiplayer
 
-This fork uses [PartyKit](https://partykit.io/) for WebSocket-based multiplayer via the Anchor networking system. Players in the same room can see each other, trade items, and sync game flags.
+This fork uses a [partyserver](https://github.com/cloudflare/partykit/tree/main/packages/partyserver) Durable Object on Cloudflare Workers for WebSocket-based multiplayer via the Anchor networking system. Players in the same room can see each other, trade items, and sync game flags.
 
-The PartyKit server is at `soh/soh/web/partykit/`. Deploy with:
+The server is at `soh/soh/web/partykit/` and is deployed with Wrangler to `soh-anchor.makeshifted.workers.dev` (clients connect to `wss://soh-anchor.makeshifted.workers.dev/party/<room>`):
 ```bash
-cd soh/soh/web/partykit && npx partykit deploy
+cd soh/soh/web/partykit && npm install
+npm run dev      # local: ws://localhost:8787/party/<room>
+npm run deploy   # wrangler deploy
 ```
 
 ## Building
